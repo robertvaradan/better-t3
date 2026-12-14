@@ -25,6 +25,7 @@ import {
   PullRequestActorLabel,
 } from "../pullRequest/pullRequestPresentation";
 import { ThreadDetailsControl, ThreadDetailsMoreButton } from "./ThreadDetailsControl";
+import { isLinearIssueLink, ThreadDetailsLinearTickets } from "./ThreadDetailsLinearTickets";
 import { preloadIssueDetailPanel } from "./rightPanelSurfacePreload";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -240,5 +241,13 @@ export function ThreadDetailsIssueRows({
 
 export function ThreadDetailsThreadIssueRows({ threadRef }: { threadRef: ScopedThreadRef }) {
   const links = useQuietThreadShell(threadRef)?.issues ?? [];
-  return <ThreadDetailsIssueRows links={links} threadRef={threadRef} />;
+  return (
+    <>
+      <ThreadDetailsLinearTickets links={links} threadRef={threadRef} />
+      <ThreadDetailsIssueRows
+        links={links.filter((link) => !isLinearIssueLink(link))}
+        threadRef={threadRef}
+      />
+    </>
+  );
 }

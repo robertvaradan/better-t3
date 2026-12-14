@@ -26,9 +26,15 @@ export const APP_STAGE_LABEL =
     hostedAppChannel: HOSTED_APP_CHANNEL,
     development: import.meta.env.DEV,
   });
-export const APP_DISPLAY_NAME =
-  injectedDesktopAppBranding?.displayName ??
-  formatAppDisplayName({ baseName: APP_BASE_NAME, stageLabel: APP_STAGE_LABEL });
+/**
+ * What this custom frontend calls itself in titles. `APP_BASE_NAME` stays the host app's name,
+ * because copy like "needs a newer T3 Code server" is about the server this frontend runs on.
+ */
+export const APP_MOD_NAME = "Robert's Mod";
+export const APP_DISPLAY_NAME = formatAppDisplayName({
+  baseName: APP_MOD_NAME,
+  stageLabel: APP_STAGE_LABEL,
+});
 export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";
 export const DESKTOP_DOWNLOAD_URL = "https://t3.codes/download";
 // Redirects to the App Store or Google Play to match the phone that opens it.

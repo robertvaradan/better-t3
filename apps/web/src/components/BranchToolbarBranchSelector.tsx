@@ -46,6 +46,7 @@ import { cn } from "../lib/utils";
 import { THREAD_DETAILS_PANEL_ICON_CLASS } from "./chat/threadDetailsPanelStyles";
 import { ThreadDetailsThreadPrRows } from "./chat/ThreadDetailsPrRows";
 import { ThreadDetailsIssueRows } from "./chat/ThreadDetailsIssueRows";
+import { isLinearIssueLink, ThreadDetailsLinearTickets } from "./chat/ThreadDetailsLinearTickets";
 import { parsePullRequestReference } from "@t3tools/client-runtime/pull-request-link-input";
 import { getSourceControlPresentation } from "../sourceControlPresentation";
 import { changeRequestTermKind } from "./pullRequest/changeRequestTerm";
@@ -1007,6 +1008,9 @@ export function BranchToolbarBranchSelector({
           </ComboboxTrigger>
         </span>
         {displayMode === "panel" ? (
+          <ThreadDetailsLinearTickets links={linkedIssues} threadRef={threadRef} />
+        ) : null}
+        {displayMode === "panel" ? (
           <ThreadDetailsThreadPrRows
             threadRef={threadRef}
             project={activeProject}
@@ -1016,7 +1020,10 @@ export function BranchToolbarBranchSelector({
           />
         ) : null}
         {displayMode === "panel" ? (
-          <ThreadDetailsIssueRows links={linkedIssues} threadRef={threadRef} />
+          <ThreadDetailsIssueRows
+            links={linkedIssues.filter((link) => !isLinearIssueLink(link))}
+            threadRef={threadRef}
+          />
         ) : null}
       </div>
     </BranchPicker>
