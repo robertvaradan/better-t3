@@ -30,7 +30,7 @@ export const APP_STAGE_LABEL =
  * What this custom frontend calls itself in titles. `APP_BASE_NAME` stays the host app's name,
  * because copy like "needs a newer T3 Code server" is about the server this frontend runs on.
  */
-export const APP_MOD_NAME = "Robert's Mod";
+export const APP_MOD_NAME = "Better T3";
 export const APP_DISPLAY_NAME = formatAppDisplayName({
   baseName: APP_MOD_NAME,
   stageLabel: APP_STAGE_LABEL,

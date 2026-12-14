@@ -10,7 +10,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
-const statePath = NodePath.join(NodeOS.homedir(), ".cache", "roberts-mod", "linked-tickets.json");
+const statePath = NodePath.join(NodeOS.homedir(), ".cache", "better-t3", "linked-tickets.json");
 
 function readJson(path, fallback) {
   try {

@@ -1,11 +1,11 @@
-# Robert's Mod
+# Better T3
 
 A custom frontend for the T3 Code desktop app, built from the `v0.1.16` release. It changes only `apps/web`, so the official desktop app and server stay in charge.
 
 ## What it adds
 
 - A Linear row in the thread details panel, under the branch. One linked ticket shows its key and title; several show "N Linear tickets" with a dropdown. A plain click opens the ticket in T3's issue panel; a modified click opens Linear.
-- The window title reads "Robert's Mod", so it is obvious which frontend is loaded.
+- The window title reads "Better T3", so it is obvious which frontend is loaded.
 
 The row shows the thread's linked issues, the ones the `link_issue` tool records. `hooks/link-linear-tickets.mjs` gets them linked: as a Claude Code `UserPromptSubmit` hook, it asks the agent to link any Linear ticket named in the thread's branch.
 
