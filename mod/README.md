@@ -5,13 +5,15 @@ A custom frontend for the T3 Code desktop app, built from the `v0.1.16` release.
 ## What it adds
 
 - A Linear row in the thread details panel, under the branch. One linked ticket shows its key and title; several show "N Linear tickets" with a dropdown. A plain click opens the ticket in T3's issue panel; a modified click opens Linear.
+- Forked threads nest in the sidebar, indented under the thread they were forked from, when both sit in the same section and thread group.
 - The window title reads "Better T3", so it is obvious which frontend is loaded.
 
-The row shows the thread's linked issues, the ones the `link_issue` tool records. `hooks/link-linear-tickets.mjs` gets them linked: as a Claude Code `UserPromptSubmit` hook, it asks the agent to link any Linear ticket named in the thread's branch.
+The Linear row shows the thread's linked issues, the ones the `link_issue` tool records. `hooks/link-linear-tickets.mjs` gets them linked: as a Claude Code `UserPromptSubmit` hook, it asks the agent to link any Linear ticket named in the thread's branch. It also asks the agent to put the thread in a T3 thread group named for the ticket's parent, or for the ticket itself when it has sub-issues, so sub-issue threads gather under one collapsible group in the sidebar.
 
 ## Setup
 
-1. In T3 Code, connect Linear under Settings with a personal API key. Until then `link_issue` fails with "This tracker has no working credentials."
+1. In T3 Code, on the environment that runs your threads, connect Linear under **Settings → Source control → Issue trackers** with a personal API key, and bind each project to its team. Until then `link_issue` fails with "This tracker has no working credentials."
+   Turn on **Settings → Labs → Thread groups** there too; without it agents get no `t3_thread_group` tool and threads stay ungrouped.
 2. Register the hook in `~/.claude/settings.json`:
 
    ```json

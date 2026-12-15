@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Claude Code UserPromptSubmit hook: in a T3 Code thread whose branch names a Linear ticket, asks
- * the agent to call `link_issue` once per ticket. Hooks cannot call T3's MCP server themselves.
+ * the agent to link it and to group the thread under its parent ticket. Hooks cannot call T3's MCP
+ * server or Linear themselves.
  * Usage: node link-linear-tickets.mjs --workspace <linear-workspace-slug> --team <KEY> [--team <KEY>]
  */
 import * as NodeChildProcess from "node:child_process";
@@ -10,7 +11,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
-const statePath = NodePath.join(NodeOS.homedir(), ".cache", "better-t3", "linked-tickets.json");
+const statePath = NodePath.join(NodeOS.homedir(), ".cache", "better-t3", "asked-tickets.json");
 
 function readJson(path, fallback) {
   try {
@@ -67,7 +68,9 @@ function main() {
   const additionalContext = [
     `This T3 Code thread's branch \`${branch}\` names Linear ${fresh.length === 1 ? "ticket" : "tickets"} ${fresh.join(", ")}.`,
     `Before other work, call the T3 Code \`link_issue\` tool once per ticket with its url (${urls.join(", ")}), so the ticket shows in the thread panel.`,
-    "It is idempotent. Do not mention it to the user unless it fails; if it fails, say why in one line and continue.",
+    `Then, if the T3 Code \`t3_thread_group\` tool is available and this thread is in no group, pick the ticket to group under: ${fresh[0]} itself when Linear's \`list_issues\` with \`parentId: "${fresh[0]}"\` returns any sub-issues, otherwise its parent from Linear's \`get_issue\` (\`parentId\`), otherwise none.`,
+    "Call `t3_thread_group` with action `group` and group id `linear-<identifier, lowercase>` and name `<IDENTIFIER> <title>`, cut to 80 characters, for the picked ticket. Pick none: leave the thread ungrouped.",
+    "These steps are idempotent. Do not mention them to the user unless one fails; if one fails, say why in one line and continue.",
   ].join(" ");
 
   NodeFS.mkdirSync(NodePath.dirname(statePath), { recursive: true });

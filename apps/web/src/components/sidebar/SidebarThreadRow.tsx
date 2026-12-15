@@ -674,6 +674,13 @@ function TopStatusIcon(props: { icon: keyof typeof TOP_STATUS_ICONS; className: 
   return <Icon aria-hidden className={cn("shrink-0", props.className)} />;
 }
 
+// Deeper forks share the third step, so a long chain cannot squeeze rows to nothing.
+const FORK_INDENT_CLASSES = ["", "ms-4", "ms-8", "ms-12"] as const;
+
+function forkIndentClass(depth: number | undefined): string {
+  return FORK_INDENT_CLASSES[Math.min(depth ?? 0, FORK_INDENT_CLASSES.length - 1)] ?? "";
+}
+
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
   // "folder" is a one-line row inside a boring sidebar project folder;
@@ -688,6 +695,8 @@ type SidebarThreadRowProps = {
   dragInGroup?: boolean | null | undefined;
   /** Outline rows: the open thread is in this group. */
   activeGroup?: boolean | undefined;
+  /** How many forks deep this row sits under the thread it was forked from; 0 for a top-level row. */
+  forkDepth?: number | undefined;
   layout: SidebarRowLayout;
   navigationParent?: string | undefined;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
@@ -1788,6 +1797,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {...(fileDropHandlers ?? {})}
         className={cn(
           "list-none",
+          forkIndentClass(props.forkDepth),
           !outline && skipOffscreenClassName,
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
@@ -2078,6 +2088,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       // that have not rendered yet, so a hint off by a pixel lands it a pixel short per row above.
       className={cn(
         "list-none py-0.5 [content-visibility:auto]",
+        forkIndentClass(props.forkDepth),
         sortable?.isDragging && "relative z-20",
         props.dragInGroup && "ps-5",
       )}

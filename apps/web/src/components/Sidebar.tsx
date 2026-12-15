@@ -286,6 +286,7 @@ import {
   type SidebarProviderEntry,
   type SidebarSweepAction,
 } from "./sidebar/SidebarThreadRow";
+import { nestForkThreads } from "./sidebar/sidebarThreadNesting";
 import {
   draftTerminalLabel,
   SidebarDraftBlock,
@@ -550,8 +551,23 @@ function useSidebarThreads(input: {
     clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
-  const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
-    partition;
+  const nestedPinned = nestForkThreads(partition.pinnedThreads);
+  const nestedActive = nestForkThreads(partition.activeThreads);
+  const nestedWorking = nestForkThreads(partition.workingThreads);
+  const nestedSnoozed = nestForkThreads(partition.snoozedThreads);
+  const nestedSettled = nestForkThreads(partition.settledThreads);
+  const pinnedThreads = nestedPinned.threads;
+  const activeThreads = nestedActive.threads;
+  const workingThreads = nestedWorking.threads;
+  const snoozedThreads = nestedSnoozed.threads;
+  const settledThreads = nestedSettled.threads;
+  const forkDepthByKey = new Map([
+    ...nestedPinned.depthByKey,
+    ...nestedActive.depthByKey,
+    ...nestedWorking.depthByKey,
+    ...nestedSnoozed.depthByKey,
+    ...nestedSettled.depthByKey,
+  ]);
   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
   const olderSettledShelf = useOlderSettledShelf({
     scopes: resolveOlderSettledScopes({
@@ -630,6 +646,12 @@ function useSidebarThreads(input: {
   }
   return {
     ...partition,
+    pinnedThreads,
+    activeThreads,
+    workingThreads,
+    snoozedThreads,
+    settledThreads,
+    forkDepthByKey,
     threads,
     searchableThreads: [
       ...pinnedThreads,
@@ -1380,6 +1402,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     activeKeys,
     pinnedKeysById,
     activeKeysById,
+    forkDepthByKey,
   } = useSidebarThreads({
     projectScopeKey,
     scopedProjectKeys,
@@ -3764,6 +3787,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               : null
                           }
                           activeGroup={outline?.active}
+                          forkDepth={forkDepthByKey.get(threadKey) ?? 0}
                           layout={rowLayout}
                           section={section}
                           navigationParent={
