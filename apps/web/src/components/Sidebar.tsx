@@ -290,6 +290,7 @@ import {
   isNestedUnder,
   nestForkThreads,
   nestParentId,
+  nestTagResolver,
   nestUnderTag,
   nestUnderTags,
 } from "./sidebar/sidebarThreadNesting";
@@ -3191,12 +3192,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             candidate.projectId === thread.projectId,
         );
         const projectThreadsById = new Map(projectThreads.map((item) => [item.id, item] as const));
+        const resolveNestTag = nestTagResolver(projectThreads);
+        const currentNestParentId = nestParentId(thread, resolveNestTag);
         const nestTargets = projectThreads
           .filter(
             (candidate) =>
               candidate.id !== thread.id &&
-              candidate.id !== nestParentId(thread) &&
-              !isNestedUnder(candidate, thread, projectThreadsById),
+              candidate.id !== currentNestParentId &&
+              !isNestedUnder(candidate, thread, projectThreadsById, resolveNestTag),
           )
           .slice(0, 20)
           .map((candidate) => ({ id: candidate.id, title: candidate.title }));

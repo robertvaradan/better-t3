@@ -61,6 +61,13 @@ describe("nestForkThreads", () => {
     expect(ids(result)).toEqual(["parent", "other", "child"]);
   });
 
+  it("nests under a parent whose id is too long for a tag, by its hash", () => {
+    const longId = `thread:project:${"p".repeat(36)}:${"t".repeat(36)}`;
+    expect(nestUnderTag(ThreadId.make(longId)).length).toBeLessThanOrEqual(64);
+    const result = nestForkThreads([thread("child", { nestUnder: longId }), thread(longId)]);
+    expect(ids(result)).toEqual([longId, "child"]);
+  });
+
   it("detects a thread nested under another, so the menu never offers a cycle", () => {
     const threads = [thread("top"), thread("middle", { nestUnder: "top" })];
     const bottom = thread("bottom", { forkOf: "middle" });
