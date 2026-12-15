@@ -21,6 +21,7 @@ export type ThreadActionMenuId =
   | `snooze:${string}`
   | "unsnooze"
   | GroupMenuId
+  | NestMenuId
   | "rename"
   | "regenerate-title"
   | "mark-unread"
@@ -39,6 +40,9 @@ export type ThreadActionMenuId =
 
 /** `group` opens the dialog. `group:<id>` joins that group. `groups` is the submenu itself. */
 export type GroupMenuId = "groups" | "group" | `group:${string}` | "ungroup";
+
+/** `nest-under` is the submenu. `nest-under:<threadId>` nests under that thread. */
+export type NestMenuId = "nest-under" | `nest-under:${string}` | "unnest";
 
 export type DraftActionMenuId =
   | "copy"
@@ -155,6 +159,10 @@ export type SidebarThreadMenuState = Omit<
   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
+  /** Threads this one can nest under, most recent first. */
+  readonly nestTargets?: ReadonlyArray<{ readonly id: string; readonly title: string }>;
+  /** Nested under another thread by a nest-under tag, so Unnest has something to remove. */
+  readonly isNested?: boolean;
 };
 
 /**
@@ -427,6 +435,19 @@ export function buildSidebarThreadMenuItems(
             : []),
         ]
       : []),
+    ...(state.nestTargets && state.nestTargets.length > 0
+      ? [
+          {
+            id: "nest-under" as const,
+            label: resolve(msg("Nest under")),
+            children: state.nestTargets.map((target) => ({
+              id: `nest-under:${target.id}` as const,
+              label: target.title,
+            })),
+          },
+        ]
+      : []),
+    ...(state.isNested ? [{ id: "unnest" as const, label: resolve(msg("Unnest")) }] : []),
     ...(state.canMoveWorkspace
       ? [
           {

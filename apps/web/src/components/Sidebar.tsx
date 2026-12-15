@@ -286,7 +286,13 @@ import {
   type SidebarProviderEntry,
   type SidebarSweepAction,
 } from "./sidebar/SidebarThreadRow";
-import { nestForkThreads } from "./sidebar/sidebarThreadNesting";
+import {
+  isNestedUnder,
+  nestForkThreads,
+  nestParentId,
+  nestUnderTag,
+  nestUnderTags,
+} from "./sidebar/sidebarThreadNesting";
 import {
   draftTerminalLabel,
   SidebarDraftBlock,
@@ -1424,6 +1430,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
 
   const setThreadGroups = useSetThreadGroups();
+  const setThreadTag = useOrchestrationCommand(threadEnvironment.setTag, { label: "nest thread" });
   const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
     useSidebarOutlines({
       sections: [
@@ -3178,6 +3185,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
+        const projectThreads = searchableThreads.filter(
+          (candidate) =>
+            candidate.environmentId === thread.environmentId &&
+            candidate.projectId === thread.projectId,
+        );
+        const projectThreadsById = new Map(projectThreads.map((item) => [item.id, item] as const));
+        const nestTargets = projectThreads
+          .filter(
+            (candidate) =>
+              candidate.id !== thread.id &&
+              candidate.id !== nestParentId(thread) &&
+              !isNestedUnder(candidate, thread, projectThreadsById),
+          )
+          .slice(0, 20)
+          .map((candidate) => ({ id: candidate.id, title: candidate.title }));
+        const ownNestTags = nestUnderTags(thread);
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildSidebarThreadMenuItems({
@@ -3220,6 +3243,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               },
               snoozePresets,
               confirmsDelete: confirmThreadDelete,
+              nestTargets,
+              isNested: ownNestTags.length > 0,
             }),
             position,
             source,
@@ -3242,6 +3267,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   thread.environmentId,
                 );
           if (preset) attemptSnooze(threadRef, preset);
+          return;
+        }
+        if (clicked.value === "unnest" || clicked.value.startsWith("nest-under:")) {
+          const target = nestTargets.find((item) => clicked.value === `nest-under:${item.id}`);
+          for (const tag of ownNestTags) {
+            await setThreadTag({
+              environmentId: thread.environmentId,
+              input: { threadId: thread.id, tag, tagged: false },
+            });
+          }
+          if (target) {
+            await setThreadTag({
+              environmentId: thread.environmentId,
+              input: { threadId: thread.id, tag: nestUnderTag(target.id), tagged: true },
+            });
+          }
           return;
         }
         switch (clicked.value) {

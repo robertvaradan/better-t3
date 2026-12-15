@@ -1,13 +1,13 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { nestForkThreads } from "./sidebarThreadNesting";
+import { isNestedUnder, nestForkThreads, nestUnderTag } from "./sidebarThreadNesting";
 
 const environmentId = EnvironmentId.make("environment");
 
 function thread(
   id: string,
-  options: { forkOf?: string; subagentOf?: string; group?: string } = {},
+  options: { forkOf?: string; subagentOf?: string; group?: string; nestUnder?: string } = {},
 ) {
   const parent = options.forkOf ?? options.subagentOf ?? null;
   return {
@@ -22,6 +22,7 @@ function thread(
           : null,
     },
     group: options.group ? { id: options.group } : null,
+    tags: options.nestUnder ? [nestUnderTag(ThreadId.make(options.nestUnder))] : [],
   };
 }
 
@@ -49,6 +50,23 @@ describe("nestForkThreads", () => {
     const result = nestForkThreads(threads);
     expect(ids(result)).toEqual(["orphan", "parent", "child", "helper"]);
     expect(result.depthByKey.size).toBe(0);
+  });
+
+  it("nests a thread under the thread its nest-under tag names, ahead of its fork parent", () => {
+    const result = nestForkThreads([
+      thread("child", { forkOf: "parent", nestUnder: "other" }),
+      thread("parent"),
+      thread("other"),
+    ]);
+    expect(ids(result)).toEqual(["parent", "other", "child"]);
+  });
+
+  it("detects a thread nested under another, so the menu never offers a cycle", () => {
+    const threads = [thread("top"), thread("middle", { nestUnder: "top" })];
+    const bottom = thread("bottom", { forkOf: "middle" });
+    const byId = new Map([...threads, bottom].map((item) => [item.id, item] as const));
+    expect(isNestedUnder(bottom, threads[0]!, byId)).toBe(true);
+    expect(isNestedUnder(threads[0]!, bottom, byId)).toBe(false);
   });
 
   it("keeps every thread of a lineage cycle", () => {

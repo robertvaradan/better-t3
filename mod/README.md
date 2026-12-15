@@ -5,7 +5,7 @@ A custom frontend for the T3 Code desktop app, built from the `v0.1.16` release.
 ## What it adds
 
 - A Linear row in the thread details panel, under the branch. One linked ticket shows its key and title; several show "N Linear tickets" with a dropdown. A plain click opens the ticket in T3's issue panel; a modified click opens Linear.
-- Forked threads nest in the sidebar, indented under the thread they were forked from, when both sit in the same section and thread group.
+- Threads nest in the sidebar, indented under a parent thread, when both sit in the same section and thread group. A fork nests under the thread it was forked from. Any thread can be nested by hand with **Organize → Nest under** in its sidebar menu, and **Organize → Unnest** undoes it. The choice is saved on the server as a `nest-under:<thread id>` thread tag, so every device sees it.
 - The window title reads "Better T3", so it is obvious which frontend is loaded.
 
 The Linear row shows the thread's linked issues, the ones the `link_issue` tool records. `hooks/link-linear-tickets.mjs` gets them linked: as a Claude Code `UserPromptSubmit` hook, it asks the agent to link any Linear ticket named in the thread's branch. It also asks the agent to put the thread in a T3 thread group named for the ticket's parent, or for the ticket itself when it has sub-issues, so sub-issue threads gather under one collapsible group in the sidebar.
