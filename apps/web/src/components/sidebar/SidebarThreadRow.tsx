@@ -691,11 +691,15 @@ const NEST_GUIDE_INSETS = {
 } as const;
 
 /**
- * One faint vertical line per indent step, down from where each ancestor's content starts, so the
- * rows under a parent hang from it. Its row needs `relative` and no paint containment, which would
- * clip lines drawn outside the row's box.
+ * One faint vertical line per indent step, down from the middle of each ancestor's leading project
+ * icon (or where its content starts, without one), so the rows under a parent hang from it. Its
+ * row needs `relative` and no paint containment, which would clip lines drawn outside its box.
  */
-function NestGuides(props: { depth: number; variant: keyof typeof NEST_GUIDE_INSETS }) {
+function NestGuides(props: {
+  depth: number;
+  variant: keyof typeof NEST_GUIDE_INSETS;
+  leadingIcon: boolean;
+}) {
   const depth = Math.min(props.depth, FORK_INDENT_CLASSES.length - 1);
   if (depth === 0) return null;
   return (
@@ -706,7 +710,7 @@ function NestGuides(props: { depth: number; variant: keyof typeof NEST_GUIDE_INS
           className="absolute -top-px bottom-0 w-px bg-current"
           // The content start of the ancestor `level` steps in, measured from this row's start.
           style={{
-            insetInlineStart: `calc(${level - depth}rem + ${NEST_GUIDE_INSETS[props.variant]})`,
+            insetInlineStart: `calc(${level - depth + (props.leadingIcon ? 0.5 : 0)}rem + ${NEST_GUIDE_INSETS[props.variant]})`,
           }}
         />
       ))}
@@ -1841,7 +1845,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         )}
       >
         {nested && !sortable?.isDragging ? (
-          <NestGuides depth={props.forkDepth ?? 0} variant={variant} />
+          <NestGuides
+            depth={props.forkDepth ?? 0}
+            variant={variant}
+            leadingIcon={leadingTopTokens === 1}
+          />
         ) : null}
         {outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
@@ -2133,7 +2141,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeight}` }}
     >
       {nested && !sortable?.isDragging ? (
-        <NestGuides depth={props.forkDepth ?? 0} variant={variant} />
+        <NestGuides
+          depth={props.forkDepth ?? 0}
+          variant={variant}
+          leadingIcon={leadingTopTokens === 1}
+        />
       ) : null}
       <ThreadHoverCardTrigger
         card={detailsTooltip}
