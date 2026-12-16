@@ -990,7 +990,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 ? gt({ context: "thread status: working on a goal" })`Goal`
                 : gt({ context: "thread status" })`Working`,
           icon: "working" as const,
-          className: "text-info-foreground",
+          className: "text-sidebar-foreground",
+          tint: "bg-info/14 hover:bg-info/18",
         }
       : status === "waiting"
         ? {
@@ -1002,44 +1003,50 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           ? {
               label: gt({ context: "thread status: needs approval" })`Approval`,
               icon: "approval" as const,
-              className: "text-warning-foreground",
+              className: "text-sidebar-foreground",
+              tint: "bg-warning/7 hover:bg-warning/11",
             }
           : status === "input"
             ? {
                 label: gt({ context: "thread status: needs user input" })`Input`,
                 icon: "input" as const,
-                className: "text-indigo-600 dark:text-indigo-300",
+                className: "text-sidebar-foreground",
+                tint: "bg-indigo-500/8 hover:bg-indigo-500/12",
               }
             : status === "request"
               ? {
                   label: gt({ context: "thread status: guest request" })`Request`,
                   icon: "request" as const,
-                  className: "text-guest-foreground",
+                  className: "text-sidebar-foreground",
+                  tint: "bg-guest/8 hover:bg-guest/12",
                 }
               : status === "limited"
                 ? {
                     label: gt({ context: "thread status: usage limited" })`Limited`,
                     icon: "failed" as const,
-                    className: "text-warning-foreground",
+                    className: "text-sidebar-foreground",
+                    tint: "bg-warning/7 hover:bg-warning/11",
                   }
                 : status === "failed"
                   ? {
                       label: gt({ context: "thread status" })`Failed`,
                       icon: "failed" as const,
-                      className: "text-error-foreground",
+                      className: "text-sidebar-foreground",
+                      tint: "bg-error/7 hover:bg-error/11",
                     }
                   : isWoke
                     ? {
                         label: gt({ context: "thread status: woke from snooze" })`Woke`,
                         icon: "woke" as const,
-                        className: "text-warning-foreground",
+                        className: "text-sidebar-foreground",
+                        tint: "bg-warning/7 hover:bg-warning/11",
                       }
                     : isUnread
                       ? {
                           label: gt({ context: "thread status" })`Done`,
                           icon: "done" as const,
-                          // The row's green tint carries the success color.
                           className: "text-sidebar-foreground",
+                          tint: "bg-success/7 hover:bg-success/12",
                         }
                       : null;
   const topStatus =
@@ -1053,6 +1060,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                 : gt`Offline`,
           icon: "connection" as const,
           className: "text-muted-foreground",
+          tint: undefined,
         }
       : runStatus;
   const isWokeStatus = topStatus?.icon === "woke";
@@ -1235,8 +1243,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         ? "bg-sidebar-row-selected text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70"
         : hasUnsentDraft
           ? cn(draftSurfaceClassName, "text-sidebar-foreground")
-          : topStatus?.icon === "done"
-            ? "bg-success/7 text-sidebar-foreground hover:bg-success/12"
+          : topStatus?.tint
+            ? cn(
+                topStatus.tint,
+                // The tint carries the status color, so the PR and issue badges drop theirs.
+                "[&_[data-slot=inline-button]_*]:text-sidebar-foreground!",
+                shouldRecede
+                  ? "text-sidebar-muted-foreground/75 hover:text-sidebar-foreground"
+                  : "text-sidebar-foreground",
+              )
             : shouldRecede
               ? "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
               : "bg-transparent text-sidebar-foreground hover:bg-sidebar-row-hover",
