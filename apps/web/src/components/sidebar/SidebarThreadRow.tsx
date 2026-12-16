@@ -682,8 +682,8 @@ function forkIndentClass(depth: number | undefined): string {
 }
 
 /**
- * One faint vertical line per indent step, in the margin `forkIndentClass` leaves, so the rows of
- * one parent read as a column. Its row needs `relative` and no paint containment, which would clip
+ * One faint vertical line per indent step, down from each ancestor's start edge, so the rows under
+ * a parent hang from it. Its row needs `relative` and no paint containment, which would clip
  * lines drawn outside the row's box.
  */
 function NestGuides(props: { depth: number }) {
@@ -695,8 +695,8 @@ function NestGuides(props: { depth: number }) {
         <span
           key={level}
           className="absolute -top-px bottom-0 w-px bg-current"
-          // The middle of indent step `level`, measured back from the row's start.
-          style={{ insetInlineStart: `${level + 0.5 - depth}rem` }}
+          // The start edge of the ancestor `level` steps in, measured back from this row's start.
+          style={{ insetInlineStart: `${level - depth}rem` }}
         />
       ))}
     </span>
