@@ -681,6 +681,28 @@ function forkIndentClass(depth: number | undefined): string {
   return FORK_INDENT_CLASSES[Math.min(depth ?? 0, FORK_INDENT_CLASSES.length - 1)] ?? "";
 }
 
+/**
+ * One faint vertical line per indent step, in the margin `forkIndentClass` leaves, so the rows of
+ * one parent read as a column. Its row needs `relative` and no paint containment, which would clip
+ * lines drawn outside the row's box.
+ */
+function NestGuides(props: { depth: number }) {
+  const depth = Math.min(props.depth, FORK_INDENT_CLASSES.length - 1);
+  if (depth === 0) return null;
+  return (
+    <span aria-hidden className="pointer-events-none text-sidebar-foreground opacity-20">
+      {Array.from({ length: depth }, (_, level) => (
+        <span
+          key={level}
+          className="absolute -top-px bottom-0 w-px bg-current"
+          // The middle of indent step `level`, measured back from the row's start.
+          style={{ insetInlineStart: `${level + 0.5 - depth}rem` }}
+        />
+      ))}
+    </span>
+  );
+}
+
 type SidebarThreadRowProps = {
   thread: SidebarThreadSummary;
   // "folder" is a one-line row inside a boring sidebar project folder;
@@ -851,6 +873,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   } = props;
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const threadKey = scopedThreadKey(threadRef);
+  const nested = (props.forkDepth ?? 0) > 0;
   const canOperateThread = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const canTriageThread = !useEnvironmentScopeDenied(
     thread.environmentId,
@@ -1798,14 +1821,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className={cn(
           "list-none",
           forkIndentClass(props.forkDepth),
-          !outline && skipOffscreenClassName,
+          !outline && !nested && skipOffscreenClassName,
           sortable?.isDragging && "relative z-20",
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
           (props.dragInGroup ?? outline) && "ps-5",
-          outline && "relative",
+          (outline || nested) && "relative",
         )}
       >
+        {nested && !sortable?.isDragging ? <NestGuides depth={props.forkDepth ?? 0} /> : null}
         {outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
@@ -2087,13 +2111,15 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       // The hints are the rendered heights inside py-0.5. Revealing the open thread measures rows
       // that have not rendered yet, so a hint off by a pixel lands it a pixel short per row above.
       className={cn(
-        "list-none py-0.5 [content-visibility:auto]",
+        "list-none py-0.5",
+        nested ? "relative" : "[content-visibility:auto]",
         forkIndentClass(props.forkDepth),
         sortable?.isDragging && "relative z-20",
         props.dragInGroup && "ps-5",
       )}
       style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeight}` }}
     >
+      {nested && !sortable?.isDragging ? <NestGuides depth={props.forkDepth ?? 0} /> : null}
       <ThreadHoverCardTrigger
         card={detailsTooltip}
         disabled={isRenaming || snoozeMenuOpen || sortable?.isDragging || props.preview}
