@@ -681,12 +681,21 @@ function forkIndentClass(depth: number | undefined): string {
   return FORK_INDENT_CLASSES[Math.min(depth ?? 0, FORK_INDENT_CLASSES.length - 1)] ?? "";
 }
 
+/** Where a row's content starts inside its surface, per variant; nest guide lines hang from it. */
+const NEST_GUIDE_INSETS = {
+  card: "var(--sidebar-row-content-inset)",
+  slim: "calc(var(--spacing) * 2.5)",
+  folder: "calc(var(--spacing) * 9)",
+  "folder-multiline": "calc(var(--spacing) * 9)",
+  outline: "calc(var(--spacing) * 3)",
+} as const;
+
 /**
- * One faint vertical line per indent step, down from each ancestor's start edge, so the rows under
- * a parent hang from it. Its row needs `relative` and no paint containment, which would clip
- * lines drawn outside the row's box.
+ * One faint vertical line per indent step, down from where each ancestor's content starts, so the
+ * rows under a parent hang from it. Its row needs `relative` and no paint containment, which would
+ * clip lines drawn outside the row's box.
  */
-function NestGuides(props: { depth: number }) {
+function NestGuides(props: { depth: number; variant: keyof typeof NEST_GUIDE_INSETS }) {
   const depth = Math.min(props.depth, FORK_INDENT_CLASSES.length - 1);
   if (depth === 0) return null;
   return (
@@ -695,8 +704,10 @@ function NestGuides(props: { depth: number }) {
         <span
           key={level}
           className="absolute -top-px bottom-0 w-px bg-current"
-          // The start edge of the ancestor `level` steps in, measured back from this row's start.
-          style={{ insetInlineStart: `${level - depth}rem` }}
+          // The content start of the ancestor `level` steps in, measured from this row's start.
+          style={{
+            insetInlineStart: `calc(${level - depth}rem + ${NEST_GUIDE_INSETS[props.variant]})`,
+          }}
         />
       ))}
     </span>
@@ -1829,7 +1840,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           (outline || nested) && "relative",
         )}
       >
-        {nested && !sortable?.isDragging ? <NestGuides depth={props.forkDepth ?? 0} /> : null}
+        {nested && !sortable?.isDragging ? (
+          <NestGuides depth={props.forkDepth ?? 0} variant={variant} />
+        ) : null}
         {outline && props.dragInGroup !== false ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
@@ -2119,7 +2132,9 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       )}
       style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeight}` }}
     >
-      {nested && !sortable?.isDragging ? <NestGuides depth={props.forkDepth ?? 0} /> : null}
+      {nested && !sortable?.isDragging ? (
+        <NestGuides depth={props.forkDepth ?? 0} variant={variant} />
+      ) : null}
       <ThreadHoverCardTrigger
         card={detailsTooltip}
         disabled={isRenaming || snoozeMenuOpen || sortable?.isDragging || props.preview}
