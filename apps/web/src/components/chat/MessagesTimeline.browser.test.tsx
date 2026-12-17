@@ -1720,6 +1720,48 @@ describe("MessagesTimeline attachments", () => {
       expect(dialog.element().textContent).toContain("-const retries = 1;\n+const retries = 3;"),
     );
   });
+
+  it("shows each file quote where it was placed in the message", async () => {
+    const quote = (id: string, line: number) => ({
+      version: 1 as const,
+      kind: "review-comment" as const,
+      contextId: ComposerContextId.make(`review-comment_${id}`),
+      label: `GAME_DESIGN.md L${line}`,
+      sectionId: "file:GAME_DESIGN.md",
+      sectionTitle: "File",
+      filePath: "GAME_DESIGN.md",
+      startIndex: line - 1,
+      endIndex: line - 1,
+      rangeLabel: `L${line}`,
+      text: "",
+      diff: `quoted line ${line}`,
+      fenceLanguage: "md",
+    });
+    const first = quote("gravity", 31);
+    const second = quote("sunlight", 34);
+    await using screen = await renderTimeline([
+      message(
+        [
+          "Steps should be normal in the lab.",
+          `${formatComposerContextReference(first)} What does this mean`,
+          `${formatComposerContextReference(second)} Make it bright white.`,
+        ].join("\n\n"),
+        { context: { version: 1, records: [first, second] } },
+      ),
+    ]);
+    await vi.waitFor(() => {
+      const text = screen.container.querySelector("[data-user-message-body]")?.textContent ?? "";
+      const order = [
+        "Steps should be normal",
+        "quoted line 31",
+        "What does this mean",
+        "quoted line 34",
+        "Make it bright white",
+      ].map((part) => text.indexOf(part));
+      expect(order.every((index) => index >= 0)).toBe(true);
+      expect(order).toEqual([...order].sort((left, right) => left - right));
+    });
+  });
 });
 
 describe("MessagesTimeline thread find", () => {

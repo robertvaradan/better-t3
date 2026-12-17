@@ -1235,7 +1235,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
               <div onCopyCapture={onBodyCopyCapture}>
                 <CollapsibleUserMessageBody
                   text={body.text}
-                  quotes={body.quotes}
+                  segments={body.segments}
                   renderContextReference={renderContextReference}
                   skills={ctx.skills}
                   markdownCwd={ctx.markdownCwd}
@@ -1347,7 +1347,7 @@ const COLLAPSED_USER_MESSAGE_FADE_MASK = `linear-gradient(to bottom, black calc(
 
 const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(props: {
   text: string;
-  quotes: ReturnType<typeof splitUserMessageFileQuotes>["quotes"];
+  segments: ReturnType<typeof splitUserMessageFileQuotes>["segments"];
   renderContextReference: (reference: ChatMarkdownContextReference) => ReactNode;
   skills: ReadonlyArray<ServerProviderSkill>;
   markdownCwd: string | undefined;
@@ -1356,7 +1356,8 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
   const [expanded, setExpanded] = useState(false);
   const revealForFind = () => setExpanded(true);
   const revealRef = findRevealRef(revealForFind);
-  const hasVisibleBody = props.text.trim().length > 0 || props.quotes.length > 0;
+  const hasQuotes = props.segments.some((segment) => segment.kind === "quote");
+  const hasVisibleBody = props.text.trim().length > 0 || hasQuotes;
   const { ref: contentRef, tallEnough: canCollapse } = useTallEnoughToFold(
     props.collapsible !== false && hasVisibleBody,
   );
@@ -1384,21 +1385,31 @@ const CollapsibleUserMessageBody = memo(function CollapsibleUserMessageBody(prop
               : undefined
           }
         >
-          <div
-            ref={contentRef}
-            className={props.quotes.length ? "flex min-w-0 flex-col gap-2.5" : undefined}
-          >
-            <UserMessageBody
-              text={props.text}
-              renderContextReference={props.renderContextReference}
-              skills={props.skills}
-              markdownCwd={props.markdownCwd}
-            />
-            {props.quotes.map(({ record, start }) => (
-              <div key={start} className="min-w-0">
-                {props.renderContextReference(record)}
-              </div>
-            ))}
+          <div ref={contentRef} className={hasQuotes ? "flex min-w-0 flex-col gap-2.5" : undefined}>
+            {hasQuotes ? (
+              props.segments.map((segment) =>
+                segment.kind === "quote" ? (
+                  <div key={segment.start} className="min-w-0">
+                    {props.renderContextReference(segment.record)}
+                  </div>
+                ) : (
+                  <UserMessageBody
+                    key={segment.start}
+                    text={segment.text}
+                    renderContextReference={props.renderContextReference}
+                    skills={props.skills}
+                    markdownCwd={props.markdownCwd}
+                  />
+                ),
+              )
+            ) : (
+              <UserMessageBody
+                text={props.text}
+                renderContextReference={props.renderContextReference}
+                skills={props.skills}
+                markdownCwd={props.markdownCwd}
+              />
+            )}
           </div>
         </div>
       ) : null}

@@ -57,11 +57,23 @@ export function splitUserMessageFileQuotes(
   records?: readonly ComposerContextRecord[],
 ) {
   const quotes: { record: ReviewCommentContextRecord; start: number }[] = [];
+  // The message in order, each quote a block where it was placed between the text around it.
+  const segments: (
+    | { kind: "text"; text: string; start: number }
+    | { kind: "quote"; record: ReviewCommentContextRecord; start: number }
+  )[] = [];
   if (!records?.some((record) => record.kind === "review-comment")) {
-    return { text: source, quotes };
+    return { text: source, quotes, segments: [{ kind: "text" as const, text: source, start: 0 }] };
   }
   let text = "";
   let cursor = 0;
+  let segmentCursor = 0;
+  const pushText = (start: number, end: number) => {
+    // The quote is a block, so the spaces and line break that set its chip apart go with it.
+    const raw = source.slice(start, end);
+    const piece = (start === 0 ? raw : raw.replace(/^\s*\n|^[ \t]+/u, "")).trimEnd();
+    if (piece.trim()) segments.push({ kind: "text", text: piece, start });
+  };
   for (const ref of collectComposerContextReferences(source)) {
     if (ref.kind !== "review-comment") continue;
     const record = records.find((item) => item.contextId === ref.contextId);
@@ -74,11 +86,15 @@ export function splitUserMessageFileQuotes(
       continue;
     }
     quotes.push({ record, start: ref.start });
+    pushText(segmentCursor, ref.start);
+    segments.push({ kind: "quote", record, start: ref.start });
+    segmentCursor = ref.end;
     text += source.slice(cursor, ref.start);
     cursor = ref.end;
     if (source[cursor] === " " && (!text || text.endsWith(" "))) cursor++;
   }
-  return { text: text + source.slice(cursor), quotes };
+  pushText(segmentCursor, source.length);
+  return { text: text + source.slice(cursor), quotes, segments };
 }
 
 export function resolveUserMessageFileCards(message: {

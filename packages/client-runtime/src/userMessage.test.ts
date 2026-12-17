@@ -2,7 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { ComposerContextId, GuestMessageId } from "@t3tools/contracts";
 
-import { resolveUserMessageFileCards, resolveUserMessagePresentation } from "./userMessage.ts";
+import {
+  resolveUserMessageFileCards,
+  resolveUserMessagePresentation,
+  splitUserMessageFileQuotes,
+} from "./userMessage.ts";
 
 describe("resolveUserMessageFileCards", () => {
   const file = {
@@ -89,5 +93,35 @@ describe("resolveUserMessagePresentation", () => {
         },
       }),
     ).toEqual({ text: "Why?", attribution: "guest", scheduledTaskId: undefined, guestName: "Sam" });
+  });
+});
+
+describe("splitUserMessageFileQuotes", () => {
+  const quote = (id: string, line: number) => ({
+    version: 1 as const,
+    kind: "review-comment" as const,
+    contextId: ComposerContextId.make(id),
+    label: `GAME_DESIGN.md L${line}`,
+    sectionId: "file:GAME_DESIGN.md",
+    sectionTitle: "File",
+    filePath: "GAME_DESIGN.md",
+    startIndex: line - 1,
+    endIndex: line - 1,
+    rangeLabel: `L${line}`,
+    text: "",
+    diff: `line ${line}`,
+  });
+  const chip = (id: string, line: number) =>
+    `[GAME_DESIGN.md L${line}](t3-context://v1/review-comment/${id})`;
+
+  it("keeps each quote where it was placed in the text", () => {
+    const records = [quote("a", 31), quote("b", 34)];
+    const source = `Steps should be normal.\n\n${chip("a", 31)} What does this mean\n\n${chip("b", 34)}\nWind storms.`;
+    const { segments } = splitUserMessageFileQuotes(source, records);
+    expect(
+      segments.map((segment) =>
+        segment.kind === "quote" ? segment.record.rangeLabel : segment.text,
+      ),
+    ).toEqual(["Steps should be normal.", "L31", "What does this mean", "L34", "Wind storms."]);
   });
 });
