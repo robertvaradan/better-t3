@@ -1399,6 +1399,7 @@ function RenderedMarkdownSurface({
   workspaceMutationId,
   readOnly,
   onPendingChange,
+  onQuoteSelection,
 }: Omit<
   EditableFileSurfaceProps,
   | "resolvedTheme"
@@ -1412,6 +1413,7 @@ function RenderedMarkdownSurface({
   threadRef: ScopedThreadRef;
   readOnly: boolean;
   workspaceMutationId: string | null;
+  onQuoteSelection: (selection: ReadOnlySourceQuoteSelection) => void;
 }) {
   const saveTarget = { environmentId, cwd, relativePath };
   useFileSaveSession(saveTarget, onPendingChange);
@@ -1435,6 +1437,10 @@ function RenderedMarkdownSurface({
       threadRef={threadRef}
       workspaceMutationId={workspaceMutationId}
       onTaskListChange={onTaskListChange}
+      quote={{
+        source: contents,
+        onQuote: (range) => onQuoteSelection({ ...range, contents }),
+      }}
     />
   );
 }
@@ -2196,6 +2202,7 @@ function FilePreviewPanelContent({
                   file.data.truncated || file.data.readOnly === true || isHostFile || !canWriteFiles
                 }
                 onPendingChange={handlePendingChange}
+                onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
               />
             ) : tableDelimiter && renderTable ? (
               <DelimitedTablePreview

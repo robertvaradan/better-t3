@@ -998,6 +998,79 @@ describe("ChatMarkdown copy", () => {
     expect(chatMarkdownClipboardPayload(selection)?.text).toBe("[^2]: Second.");
   });
 
+  it("quotes the source lines of text selected in rendered file markdown", async () => {
+    setup();
+    const source = [
+      "# Ice Station",
+      "",
+      "Items marked **(proposed)** are suggestions.",
+      "Everything else is settled.",
+      "",
+      "1. **The room is the game.** The drone is a tool.",
+      "2. **Every sol builds on the last.** Each one adds one new demand.",
+      "3. **Knowledge is the upgrade.** Nothing is random.",
+    ].join("\n");
+    const onQuote = vi.fn();
+    await using screen = await render(
+      <div className="flex h-[600px] flex-col">
+        <ChunkedMarkdown
+          {...splitMarkdown(source)}
+          cwd="/tmp/project"
+          relativePath="GAME_DESIGN.md"
+          threadRef={{ environmentId: EnvironmentId.make("test"), threadId: ThreadId.make("test") }}
+          workspaceMutationId={null}
+          quote={{ source, onQuote }}
+        />
+      </div>,
+    );
+    const root = screen.container;
+    await vi.waitFor(() => expect(root.querySelectorAll("li")).toHaveLength(3));
+    const textOf = (element: Element, text: string) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const at = node.textContent!.indexOf(text);
+        if (at !== -1) return { node, at };
+      }
+      throw new Error(`No text "${text}"`);
+    };
+    const quoteSelection = async (
+      start: { node: Node; at: number },
+      end: { node: Node; at: number },
+    ) => {
+      root
+        .querySelector("[data-markdown-find-row]")!
+        .dispatchEvent(
+          new PointerEvent("pointerdown", { bubbles: true, button: 0, isPrimary: true }),
+        );
+      document.getSelection()!.setBaseAndExtent(start.node, start.at, end.node, end.at);
+      document.dispatchEvent(new Event("selectionchange"));
+      window.dispatchEvent(
+        new PointerEvent("pointerup", { bubbles: true, button: 0, isPrimary: true }),
+      );
+      window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+      const button = await vi.waitFor(() => {
+        const found = document.querySelector<HTMLButtonElement>(
+          '[data-file-selection-toolbar] button[aria-label="Quote selection in composer"]',
+        );
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      await userEvent.click(button);
+    };
+
+    // Part of one list item quotes its line alone.
+    const item = root.querySelectorAll("li")[1]!;
+    const each = textOf(item, "Each one");
+    await quoteSelection(each, { node: each.node, at: each.at + "Each one adds".length });
+    expect(onQuote).toHaveBeenLastCalledWith({ startLine: 7, endLine: 7 });
+
+    // From the heading into the second line of the paragraph.
+    const heading = textOf(root.querySelector("h1")!, "Ice");
+    const settled = textOf(root.querySelector("p")!, "settled");
+    await quoteSelection(heading, { node: settled.node, at: settled.at + "settled".length });
+    expect(onQuote).toHaveBeenLastCalledWith({ startLine: 1, endLine: 4 });
+  });
+
   it("copies part of inline code without prose escapes", async () => {
     setup();
     await using screen = await renderText("Read `items[0]*_x` and a*b*c.");

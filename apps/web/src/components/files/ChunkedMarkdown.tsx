@@ -2,7 +2,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import type { Nodes } from "hast";
-import { useRef, type MouseEvent as ReactMouseEvent } from "react";
+import { useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 
 import {
   githubHeadingSlug,
@@ -11,6 +11,7 @@ import {
 import { hastPlainTextDeep } from "~/components/chat/markdownHast.logic";
 import { Spinner } from "~/components/ui/spinner";
 import { useClientSettings } from "~/hooks/useSettings";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { type MarkdownExtensions, wordsHast } from "~/markdown/wordsHast";
 import {
   type MarkdownFileLinkMeta,
@@ -19,6 +20,12 @@ import {
   resolveMarkdownFileLinkMeta,
 } from "~/markdown-links";
 import { FileMarkdownPreview, fileMarkdownBaseDir } from "./FileMarkdownPreview";
+import {
+  type FileLineSelectionRange,
+  FileSelectionToolbar,
+  type ResolvedFileSelection,
+  resolveVisibleSelectionPlacement,
+} from "./FileSelectionToolbar";
 import { RenderedMarkdownFind } from "./RenderedMarkdownFind";
 import { selectRenderedContentOnSelectAll } from "./fileSurfaceChrome";
 import { createPositionMemory, previewPositionKey } from "./previewPosition";
@@ -30,6 +37,7 @@ import {
   shouldRenderMarkdownImageAsFileLink,
 } from "@t3tools/shared/markdownLinks";
 import { mediaKindFromPath } from "@t3tools/shared/mediaPreview";
+import { readAloudSourceRangeAtShown } from "@t3tools/shared/read-aloud";
 import { THREAD_FIND_BLOCK_TAGS } from "@t3tools/shared/threadFindBlockTags";
 import {
   buildMarkdownFootnotesSection,
@@ -46,8 +54,14 @@ const ESTIMATED_LINE_PX = 24;
 const FOOTNOTE_TARGET_ID = /^fn-\d+$/;
 const FOOTNOTE_REF_ID = /^fnref-(\d+)(?:-(\d+))?$/;
 
-const CHUNK_FOOTNOTES_OMIT: MarkdownExtensions = { footnotes: "omit" };
-const CHUNK_FOOTNOTES_OMIT_SEEDED: MarkdownExtensions = { footnotes: "omit-seeded" };
+// Rendered pieces mark where list items and code blocks sit in the file, so a quote can fall back
+// to them when no word of a selection matches the source.
+const CHUNK_SOURCE: MarkdownExtensions = { sourceOffsets: true };
+const CHUNK_FOOTNOTES_OMIT: MarkdownExtensions = { footnotes: "omit", sourceOffsets: true };
+const CHUNK_FOOTNOTES_OMIT_SEEDED: MarkdownExtensions = {
+  footnotes: "omit-seeded",
+  sourceOffsets: true,
+};
 const CHUNK_FOOTNOTES_ONLY: MarkdownExtensions = { footnotes: "only" };
 
 const NO_EXTENSIONS: MarkdownExtensions = {};
@@ -55,7 +69,46 @@ const NO_EXTENSIONS: MarkdownExtensions = {};
 function chunkExtensions(footnotesMode: "omit" | "omit-seeded" | undefined) {
   if (footnotesMode === "omit-seeded") return CHUNK_FOOTNOTES_OMIT_SEEDED;
   if (footnotesMode === "omit") return CHUNK_FOOTNOTES_OMIT;
-  return undefined;
+  return CHUNK_SOURCE;
+}
+
+// The blocks a piece shows on their own lines; the source alignment reads them as lines too.
+const SHOWN_BLOCK_SELECTOR = "p, li, h1, h2, h3, h4, h5, h6, td, th, pre, blockquote, dt, dd";
+
+/** A piece's shown text with the place each of its text nodes starts. */
+function shownText(root: HTMLElement) {
+  const nodes: Array<{ readonly node: Text; readonly at: number }> = [];
+  let value = "";
+  let previous: Element | null = null;
+  const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node as Text;
+    const block = text.parentElement?.closest(SHOWN_BLOCK_SELECTOR) ?? null;
+    if (block !== previous && value && !/\s$/.test(value)) value += "\n";
+    previous = block;
+    nodes.push({ node: text, at: value.length });
+    value += text.data;
+  }
+  return { value, nodes };
+}
+
+/** The offset in `shown` of a DOM point, or of the first shown text after it. */
+function shownOffset(shown: ReturnType<typeof shownText>, node: Node, offset: number) {
+  for (const entry of shown.nodes) if (entry.node === node) return entry.at + offset;
+  const point = node.ownerDocument?.createRange();
+  if (!point) return null;
+  point.setStart(node, offset);
+  for (const entry of shown.nodes) if (point.comparePoint(entry.node, 0) >= 0) return entry.at;
+  return shown.value.length;
+}
+
+/** The 1-based line of `text` that holds `offset`. */
+function lineAt(text: string, offset: number) {
+  let line = 1;
+  for (let at = text.indexOf("\n"); at !== -1 && at < offset; at = text.indexOf("\n", at + 1)) {
+    line++;
+  }
+  return line;
 }
 
 interface LinkBase {
@@ -258,8 +311,15 @@ export function ChunkedMarkdown(props: {
   readonly onTaskListChange?:
     | ((input: { readonly markerOffset: number; readonly checked: boolean }) => void)
     | undefined;
+  /** Offers Quote for selected text, sending the lines of `source`, the file, it was written on. */
+  readonly quote?:
+    | {
+        readonly source: string;
+        readonly onQuote: (range: FileLineSelectionRange) => void;
+      }
+    | undefined;
 }) {
-  const { chunks, onTaskListChange } = props;
+  const { chunks, onTaskListChange, quote } = props;
   const items: ChunkItem[] = [];
   let start = 0;
   let lines = 0;
@@ -274,6 +334,12 @@ export function ChunkedMarkdown(props: {
     items.push({ kind: "footnotes", index: items.length, section: footnotesSection });
   }
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  // A ref callback that changed each render would run, and set state, on every commit.
+  const attachContainer = useStableCallback((node: HTMLDivElement | null) => {
+    containerRef.current = node;
+    setContainer(node);
+  });
   const listRef = useRef<LegendListRef | null>(null);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   const positionKey = previewPositionKey(
@@ -340,7 +406,7 @@ export function ChunkedMarkdown(props: {
         breaks: false,
         escapeHtml: false,
         insights: false,
-        extensions: chunkExtensions(footnotesMode) ?? NO_EXTENSIONS,
+        extensions: chunkExtensions(footnotesMode),
       }),
     );
     fragmentsByPiece.set(item.chunk, fragments);
@@ -466,9 +532,68 @@ export function ChunkedMarkdown(props: {
       : props.definitions
   }`;
 
+  /**
+   * The file offset a selection edge stands for: the source of the first shown word at or after
+   * a start, or the last one before an end. Without a matching word, the list item or code block
+   * holding the edge, else its whole piece.
+   */
+  const sourceOffsetAt = (node: Node, offset: number, edge: "start" | "end") => {
+    const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+    const row = element?.closest<HTMLElement>("[data-markdown-find-row]");
+    const item = row ? items[Number(row.dataset.markdownFindRow)] : undefined;
+    if (!row || item?.kind !== "chunk") return null;
+    const prepared = prepareMarkdownChunk(
+      item.chunk.text,
+      item.index,
+      props.definitions,
+      props.footnotes,
+    );
+    const shift = item.start - prepared.offsetShift;
+    const shown = shownText(row);
+    const at = shownOffset(shown, node, offset);
+    const mapped =
+      at === null
+        ? null
+        : readAloudSourceRangeAtShown(
+            maskMarkdownFrontmatter(prepared.text),
+            shown.value,
+            edge === "start" ? at : 0,
+            edge === "start" ? shown.value.length : at,
+            { math },
+          );
+    if (mapped) return shift + (edge === "start" ? mapped.start : mapped.end);
+    const block = element?.closest<HTMLElement>("[data-source-start]");
+    if (block && row.contains(block)) {
+      return shift + Number(edge === "start" ? block.dataset.sourceStart : block.dataset.sourceEnd);
+    }
+    return edge === "start" ? item.start : item.start + item.chunk.text.length;
+  };
+
+  const resolveQuoteSelection = (): ResolvedFileSelection | null => {
+    if (!container || !quote) return null;
+    const selection = container.ownerDocument.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+    const range = selection.getRangeAt(0);
+    if (!container.contains(range.startContainer) || !container.contains(range.endContainer)) {
+      return null;
+    }
+    const start = sourceOffsetAt(range.startContainer, range.startOffset, "start");
+    const end = sourceOffsetAt(range.endContainer, range.endOffset, "end");
+    if (start === null || end === null || end <= start) return null;
+    const placement = resolveVisibleSelectionPlacement(
+      container.getBoundingClientRect(),
+      Array.from(range.getClientRects()),
+    );
+    if (!placement) return null;
+    return {
+      range: { startLine: lineAt(quote.source, start), endLine: lineAt(quote.source, end - 1) },
+      placement,
+    };
+  };
+
   const list = (
     <div
-      ref={containerRef}
+      ref={attachContainer}
       // Clicking the text focuses the preview, so Select All stays inside it.
       tabIndex={-1}
       className="flex min-h-0 flex-1 flex-col outline-none"
@@ -586,6 +711,17 @@ export function ChunkedMarkdown(props: {
           );
         }}
       />
+      {quote ? (
+        <FileSelectionToolbar
+          container={container}
+          resetKey={positionKey}
+          resolveSelection={resolveQuoteSelection}
+          onQuote={(range) => {
+            quote.onQuote(range);
+            container?.ownerDocument.getSelection()?.removeAllRanges();
+          }}
+        />
+      ) : null}
     </div>
   );
 

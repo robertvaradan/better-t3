@@ -59,6 +59,11 @@ export interface MarkdownExtensions {
    * - `"only"` keeps only the `<section data-footnotes>` element.
    */
   readonly footnotes?: "omit" | "omit-seeded" | "only";
+  /**
+   * Block elements carry `data-source-start` and `data-source-end`, their UTF-16 offsets in the
+   * text, so a selection in rendered Markdown maps back to its source lines.
+   */
+  readonly sourceOffsets?: boolean;
 }
 
 export interface WordsHastOptions {
@@ -1490,7 +1495,38 @@ export function wordsHast(text: string, options: WordsHastOptions): Root {
   addHeadingIds(hast);
   addTextDirection(hast as never);
   groupChipPunctuation(hast as never);
+  if (extensions.sourceOffsets) addSourceOffsets(hast);
   return hast;
+}
+
+const SOURCE_OFFSET_TAGS = new Set([
+  "p",
+  "li",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "blockquote",
+  "pre",
+  "tr",
+  "hr",
+  "dt",
+  "dd",
+]);
+
+function addSourceOffsets(node: Root | Element) {
+  for (const child of node.children) {
+    if (child.type !== "element") continue;
+    const start = child.position?.start.offset;
+    const end = child.position?.end.offset;
+    if (SOURCE_OFFSET_TAGS.has(child.tagName) && start !== undefined && end !== undefined) {
+      child.properties.dataSourceStart = start;
+      child.properties.dataSourceEnd = end;
+    }
+    addSourceOffsets(child);
+  }
 }
 
 export interface CodexDirectiveSource {

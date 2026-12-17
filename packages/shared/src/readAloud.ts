@@ -753,6 +753,29 @@ export function readAloudSourceAtShown(
 }
 
 /**
+ * The markdown range of the words a renderer shows between `start` and `end` of its text `shown`,
+ * such as a selection, or null when no word there matches the markdown.
+ */
+export function readAloudSourceRangeAtShown(
+  markdown: string,
+  shown: string,
+  start: number,
+  end: number,
+  options: ReadAloudShownOptions = {},
+): ReadAloudTextRange | null {
+  const { spoken, shownWords, anchors } = alignShown(markdown, shown, options);
+  let sourceStart = Infinity;
+  let sourceEnd = -Infinity;
+  for (const [index, word] of spoken.entries()) {
+    const match = shownWords[anchors[index] ?? -1];
+    if (!match || match.end <= start || match.start >= end) continue;
+    sourceStart = Math.min(sourceStart, word.sourceStart);
+    sourceEnd = Math.max(sourceEnd, word.sourceEnd);
+  }
+  return sourceStart < sourceEnd ? { start: sourceStart, end: sourceEnd } : null;
+}
+
+/**
  * Where a tap at `offset` of a renderer's text `shown` reads from: the word there or next on its
  * line (`word`), else the line's block, as the markdown offset of a word in it. Null when nothing
  * on the line matches the reply.

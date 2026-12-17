@@ -3,6 +3,7 @@ import {
   readAloudPosition,
   readAloudShownText,
   readAloudSourceAtShown,
+  readAloudSourceRangeAtShown,
   readAloudTapAtShown,
   readAloudBlockFrom,
   readAloudSpeech,
@@ -452,4 +453,33 @@ it("picks speech up from the start of a word's sentence, unless that runs too lo
     expect(readAloudSentenceStart(spoken, spoken.indexOf(word))).toBe(spoken.indexOf(sentence));
   const long = `${"word ".repeat(100)}end`;
   expect(readAloudSentenceStart(long, long.indexOf("end"))).toBe(long.indexOf("end"));
+});
+
+it("maps a selection of shown text to the markdown it came from", () => {
+  const markdown =
+    "## Pillars\n\n1. **The room is the game.** The drone is a tool.\n2. **Every sol builds on the last.** Each one adds one new demand.\n\nYes.\n\nYes.";
+  const shown =
+    "Pillars\nThe room is the game. The drone is a tool.\nEvery sol builds on the last. Each one adds one new demand.\nYes.\nYes.";
+  const sourceOf = (from: string, to: string) => {
+    const range = readAloudSourceRangeAtShown(
+      markdown,
+      shown,
+      shown.indexOf(from),
+      shown.indexOf(to) + to.length,
+    );
+    return range && markdown.slice(range.start, range.end);
+  };
+  expect(sourceOf("Every sol", "demand.")).toBe(
+    "Every sol builds on the last.** Each one adds one new demand.",
+  );
+  expect(sourceOf("Pillars", "the game.")).toBe("Pillars\n\n1. **The room is the game.");
+  // A repeated paragraph maps to its own copy.
+  const last = readAloudSourceRangeAtShown(
+    markdown,
+    shown,
+    shown.lastIndexOf("Yes."),
+    shown.length,
+  );
+  expect(last?.start).toBe(markdown.lastIndexOf("Yes."));
+  expect(readAloudSourceRangeAtShown(markdown, shown, shown.length, shown.length)).toBeNull();
 });
