@@ -135,6 +135,8 @@ import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
+import { sidebarModelBadge } from "./sidebarModelBadge";
+import { formatModelSelectionEffort } from "@t3tools/client-runtime/state/thread-execution";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
 import { useThreadRunningTerminalIds } from "../../state/terminalSessions";
 import { InlineButton } from "../ui/button";
@@ -276,11 +278,34 @@ function SidebarProviderStack(props: {
       iconClassName="opacity-60"
     />
   );
+  const modelEntry =
+    props.providerEntryByInstanceId.get(props.thread.modelSelection.instanceId) ?? currentEntry;
+  const selectedModel = modelEntry.models.find(
+    (model) => model.slug === props.thread.modelSelection.model,
+  );
+  const badge = sidebarModelBadge(
+    props.thread.modelSelection,
+    modelEntry.models,
+    selectedModel
+      ? getTriggerDisplayModelName(selectedModel, modelEntry.driverKind)
+      : formatModelSlugName(props.thread.modelSelection.model),
+  );
+  const badgeLabel = badge ? (
+    <span className="mr-1 text-3xs leading-none font-medium tracking-tight whitespace-nowrap opacity-60">
+      {badge}
+    </span>
+  ) : null;
   if (stack.length === 1) {
-    return <span className="inline-flex shrink-0 items-center">{current}</span>;
+    return (
+      <span className="inline-flex shrink-0 items-center">
+        {badgeLabel}
+        {current}
+      </span>
+    );
   }
   return (
     <span className="inline-flex shrink-0 items-center">
+      {badgeLabel}
       {stack.slice(0, -1).map((instanceId) => {
         const entry = props.providerEntryByInstanceId.get(instanceId);
         if (entry === undefined) return null;
@@ -1081,9 +1106,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const selectedModel = providerEntry?.models.find(
     (model) => model.slug === thread.modelSelection.model,
   );
-  const modelLabel = selectedModel
+  const modelName = selectedModel
     ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
     : formatModelSlugName(thread.modelSelection.model);
+  const effortLabel = formatModelSelectionEffort(thread.modelSelection, providerEntry?.models);
+  const modelLabel = effortLabel ? `${modelName} · ${effortLabel}` : modelName;
 
   const projectIconFallbacks = props.projectIconFallbacks ?? [];
   const detailsTooltip = (
