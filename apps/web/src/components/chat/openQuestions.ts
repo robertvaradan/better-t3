@@ -1,6 +1,10 @@
-/** Where an agent keeps a thread's open questions, relative to the thread's folder. */
+/**
+ * Where an agent keeps a thread's open questions, relative to the thread's folder. Thread ids
+ * contain `:`, which Windows does not allow in a file name, so each character Windows forbids
+ * becomes `_` on every platform.
+ */
 export function openQuestionsDirectory(threadId: string): string {
-  return `.t3/questions/${threadId}`;
+  return `.t3/questions/${threadId.replace(/[:*?"<>|\\]/g, "_")}`;
 }
 
 /** The question files in a listing of the folder, in name order. Images and folders are skipped. */

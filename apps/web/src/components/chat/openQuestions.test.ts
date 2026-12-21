@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { openQuestionFiles, parseOpenQuestion } from "./openQuestions";
+import { openQuestionFiles, openQuestionsDirectory, parseOpenQuestion } from "./openQuestions";
+
+describe("openQuestionsDirectory", () => {
+  it("replaces the characters Windows forbids in a file name", () => {
+    expect(openQuestionsDirectory('thread:import:a*b?c"d<e>f|g')).toBe(
+      ".t3/questions/thread_import_a_b_c_d_e_f_g",
+    );
+  });
+});
 
 describe("parseOpenQuestion", () => {
   it("reads the title and summary from front matter", () => {

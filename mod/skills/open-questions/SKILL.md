@@ -7,13 +7,13 @@ description: Record decisions you need from the user as "open questions" that Be
 
 Better T3 shows an "Open questions" section in a thread's side panel. Each question is one markdown file in `.t3/questions/<thread id>/`, inside the folder the thread works in (the folder you started in). The panel lists the files, and clicking one opens it rendered in the side panel. The user reads the full context there instead of a summary in chat, and can quote parts of it in their reply.
 
-The list belongs to whichever thread writes the file. Your thread id is in `$T3CODE_THREAD_ID`.
+The list belongs to whichever thread writes the file. Its folder is named after your thread id, `$T3CODE_THREAD_ID`, with each `:`, `*`, `?`, `"`, `<`, `>`, `|` and `\` replaced by `_`, since Windows does not allow them in a file name. In bash: `q=".t3/questions/$(printf %s "$T3CODE_THREAD_ID" | tr ':*?"<>|\\' '________')"`.
 
 ## Add a question
 
 1. In a git repository, make sure the folder is ignored, so it never shows up as a change:
    `f="$(git rev-parse --git-common-dir)/info/exclude"; grep -qxF '.t3/questions/' "$f" || echo '.t3/questions/' >> "$f"`
-2. Write `.t3/questions/$T3CODE_THREAD_ID/<short-slug>.md`:
+2. Write `$q/<short-slug>.md`:
 
 ```markdown
 ---
@@ -38,7 +38,7 @@ Each option with what it costs and what it gets.
 Your pick and why.
 ```
 
-3. For images, such as screenshots or mockups, copy them into `.t3/questions/$T3CODE_THREAD_ID/assets/` and link them by relative path: `![What it shows](assets/name.png)`.
+3. For images, such as screenshots or mockups, copy them into `$q/assets/` and link them by relative path: `![What it shows](assets/name.png)`.
 4. Tell the user in chat, in one line, that you added the question.
 
 ## Keep it accurate
